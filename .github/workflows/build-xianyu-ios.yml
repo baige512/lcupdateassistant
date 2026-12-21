@@ -46,6 +46,12 @@ jobs:
           sed -i '' "s|return raw ? parseInt(raw, 10) : -1;|return raw ? parseInt(raw, 10) : 0;|" lib/config.ts
           grep -n "xy.zhinianboke" lib/config.ts
 
+      - name: Fix card modal height
+        working-directory: src/xianyu-mobile
+        run: |
+          sed -i '' "s/maxHeight: '88%',/height: '88%',/" "app/(tabs)/mine/cards.tsx"
+          grep -n "height: '88%'" "app/(tabs)/mine/cards.tsx"
+
       - name: Install JS dependencies
         working-directory: src/xianyu-mobile
         run: npm ci --legacy-peer-deps
