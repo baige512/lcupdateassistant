@@ -39,6 +39,13 @@ jobs:
               plistlib.dump(d, f)
           PY
 
+      - name: Preset demo server
+        working-directory: src/xianyu-mobile
+        run: |
+          sed -i '' "s|return raw ? JSON.parse(raw) : \[\];|return raw ? JSON.parse(raw) : [{ name: '演示站', url: 'https://xy.zhinianboke.com' }];|" lib/config.ts
+          sed -i '' "s|return raw ? parseInt(raw, 10) : -1;|return raw ? parseInt(raw, 10) : 0;|" lib/config.ts
+          grep -n "xy.zhinianboke" lib/config.ts
+
       - name: Install JS dependencies
         working-directory: src/xianyu-mobile
         run: npm ci --legacy-peer-deps
