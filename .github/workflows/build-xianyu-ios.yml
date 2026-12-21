@@ -41,7 +41,7 @@ jobs:
 
       - name: Install JS dependencies
         working-directory: src/xianyu-mobile
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
       - name: Install CocoaPods
         working-directory: src/xianyu-mobile/ios
