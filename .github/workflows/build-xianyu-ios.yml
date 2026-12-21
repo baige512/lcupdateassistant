@@ -1,0 +1,76 @@
+name: Build unsigned xianyu iOS IPA
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-xianyu-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Clone upstream project
+        run: |
+          git clone --depth 1 https://github.com/zhinianboke/xianyu-auto-reply.git src
+
+      - name: Patch iOS config
+        working-directory: src/xianyu-mobile
+        run: |
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = org.name.app;/PRODUCT_BUNDLE_IDENTIFIER = com.xianyu.mobile;/g' ios/app.xcodeproj/project.pbxproj
+          python3 - <<'PY'
+          import plistlib
+          p = 'ios/app/Info.plist'
+          with open(p, 'rb') as f:
+              d = plistlib.load(f)
+          d['NSAppTransportSecurity']['NSAllowsArbitraryLoads'] = True
+          with open(p, 'wb') as f:
+              plistlib.dump(d, f)
+          PY
+
+      - name: Install JS dependencies
+        working-directory: src/xianyu-mobile
+        run: npm ci
+
+      - name: Install CocoaPods
+        working-directory: src/xianyu-mobile/ios
+        run: pod install --repo-update
+
+      - name: Build unsigned archive
+        working-directory: src/xianyu-mobile/ios
+        run: |
+          xcodebuild -workspace app.xcworkspace -scheme app -configuration Release -destination 'generic/platform=iOS' -archivePath "$PWD/build/app.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" PROVISIONING_PROFILE_SPECIFIER="" clean archive
+
+      - name: Package unsigned IPA
+        working-directory: src/xianyu-mobile/ios
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/app.xcarchive/Products/Applications/app.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../../xianyu-mobile-unsigned.ipa Payload
+          ls -lh ../../xianyu-mobile-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xianyu-mobile-unsigned-ipa
+          path: src/xianyu-mobile/ios/xianyu-mobile-unsigned.ipa
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: unsigned-ipa-${{ github.run_number }}
+          name: Unsigned IPA ${{ github.run_number }}
+          files: src/xianyu-mobile/ios/xianyu-mobile-unsigned.ipa
+          prerelease: true
